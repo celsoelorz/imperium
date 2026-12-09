@@ -48,7 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ib svg{width:22px;height:22px;fill:none;stroke:var(--gold);stroke-width:1.8}
 @media(min-width:700px){#hud .ttl{display:block}}
 #mapwrap{position:fixed;inset:0;touch-action:none;background:radial-gradient(ellipse at 40% 40%,var(--sea1),var(--sea2))}
-#map{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+#map{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #mapwrap::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(28,14,6,.42) 100%)}
 .rg{stroke:#2b2017;stroke-width:.9;vector-effect:non-scaling-stroke;transition:fill .5s}
 .rgsh path{fill:none;stroke:#2b2017;stroke-opacity:.14;stroke-width:5;stroke-linejoin:round}
@@ -1475,7 +1475,7 @@ const trireme=n=>`<g><circle r="16" fill="#163f5c" stroke="#f1d58b" stroke-width
 function paint(){
  document.querySelectorAll('.rg').forEach(p=>{const id=p.dataset.id,o=S.owner[id];if(o==='terra')return;p.setAttribute('fill',fac(o).c);p.setAttribute('fill-opacity',o==='roma'?(pv(id).ord<30?.62:.92):.6);p.classList.toggle('rom',o==='roma');p.classList.toggle('unrest',o==='roma'&&pv(id).ord<30);p.classList.toggle('ally',!!S.ally[o]);});
  document.querySelectorAll('.lbl').forEach(t=>{const id=t.dataset.l;t.classList.toggle('rom',S.owner[id]==='roma');t.classList.toggle('far',!R[id].p);});
- $('#cities').innerHTML=Object.keys(CITIES).map(id=>{const[x,y]=MAP.centers[id];return `<g class="cty" data-x="${x}" data-y="${y}"><path d="M-8 5 L-8 -4 L-5 -4 L-5 -8 L-2 -8 L-2 -4 L2 -4 L2 -8 L5 -8 L5 -4 L8 -4 L8 5Z" fill="${isRom(id)?'#f1d58b':'#3a2d22'}" stroke="${isRom(id)?'#5c120d':'#f1d58b'}" stroke-width="1.2"/></g>`;}).join('');
+ $('#cities').innerHTML=Object.keys(CITIES).map(id=>{const[x,y]=MAP.centers[id];return `<g class="cty" data-p="${id}" data-x="${x}" data-y="${y}"><path d="M-8 5 L-8 -4 L-5 -4 L-5 -8 L-2 -8 L-2 -4 L2 -4 L2 -8 L5 -8 L5 -4 L8 -4 L8 5Z" fill="${isRom(id)?'#f1d58b':'#3a2d22'}" stroke="${isRom(id)?'#5c120d':'#f1d58b'}" stroke-width="1.2"/></g>`;}).join('');
  $('#bridges').innerHTML=Object.keys(S.bridges).map(key=>{const[a,b]=key.split('|');const[x1,y1]=MAP.centers[a],[x2,y2]=MAP.centers[b];return `<g class="brg" data-x="${(x1+x2)/2}" data-y="${(y1+y2)/2}"><path d="M-10 3Q0 -7 10 3M-10 3V7M10 3V7M-5 -1V6M0 -2V6M5 -1V6" stroke="#5a3a1e" stroke-width="2.4" fill="none"/></g>`;}).join('');
  let b='';const by={};const g=id=>by[id]=by[id]||{l:0,f:0,r:0,a:0,gen:0};
  S.legions.forEach(L=>{g(L.prov).l++;if(!L.moved)by[L.prov].r++;if(genOf(L))by[L.prov].gen=1;});
@@ -1484,7 +1484,7 @@ function paint(){
  for(const id in by){const[x,y]=MAP.centers[id];const o=by[id];let s='';const n=o.l+o.a;const ox=n&&o.f?-18:0;
   if(n)s+=`<g transform="translate(${ox},0)">${signum(n,o.r,o.gen)}</g>`;
   if(o.f)s+=`<g transform="translate(${n?18:0},0)">${trireme(o.f)}</g>`;
-  b+=`<g class="bdg" data-x="${x}" data-y="${y}">${s}</g>`;}
+  b+=`<g class="bdg" data-p="${id}" data-x="${x}" data-y="${y}">${s}</g>`;}
  $('#badges').innerHTML=b;
  highlight();scaleUI();
 }
@@ -1507,16 +1507,43 @@ function setVB(){
 function fit(x,y,w,h){const ar=svg.clientHeight/svg.clientWidth;if(h/w>ar){vb.w=h/ar;}else vb.w=w;vb.h=vb.w*ar;vb.x=x+w/2-vb.w/2;vb.y=y+h/2-vb.h/2;setVB();}
 function focus(id,w){const[x,y]=MAP.centers[id];const W=w||Math.max(500,vb.w*.8);vb.w=W;vb.h=W*svg.clientHeight/svg.clientWidth;vb.x=x-vb.w/2;vb.y=y-vb.h*.38;setVB();}
 const P=new Map();let drag=null,pinch=null;
-svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size===1)drag={x:e.clientX,y:e.clientY,t:Date.now(),m:0,vx:vb.x,vy:vb.y};else drag&&(drag.m=99);pinch=null;});
+// Toques en el mapa. En el iPhone el dedo nunca está quieto del todo: un toque puede moverse
+// unos píxeles o durar casi un segundo y sigue siendo un toque; el mapa solo se arrastra pasado ese margen.
+const SLOP={mouse:5,pen:8,touch:12};
+svg.addEventListener('pointerdown',e=>{
+ if(e.isPrimary)P.clear(); // si iOS no avisó de que se levantó un dedo, que no bloquee los toques siguientes
+ try{svg.setPointerCapture(e.pointerId);}catch(_){}
+ P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(P.size===1)drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y,pan:false,multi:false,touch:e.pointerType!=='mouse',slop:SLOP[e.pointerType]||8};
+ else if(drag)drag.multi=true;
+ pinch=null;});
 svg.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});
  const sc=vb.w/svg.clientWidth;
- if(P.size===1&&drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.hypot(dx,dy));if(drag.m>6){vb.x=drag.vx-dx*sc;vb.y=drag.vy-dy*sc;setVB();}}
+ if(P.size===1&&drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.pan){if(Math.hypot(dx,dy)<=drag.slop)return;drag.pan=true;drag.x=e.clientX;drag.y=e.clientY;drag.vx=vb.x;drag.vy=vb.y;return;}
+  vb.x=drag.vx-dx*sc;vb.y=drag.vy-dy*sc;setVB();}
  else if(P.size===2){const[a,b]=[...P.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   if(!pinch)pinch={d,mx,my};else{zoomAt(mx,my,pinch.d/d);vb.x-=(mx-pinch.mx)*sc;vb.y-=(my-pinch.my)*sc;pinch={d,mx,my};setVB();}}
 });
+// Qué hay bajo el dedo: la flecha de una orden o una provincia (su insignia y su castillo cuentan como ella)
+function hitAt(x,y){let to=null,id=null;
+ for(const el of document.elementsFromPoint(x,y)){if(el===svg||!svg.contains(el))break;
+  if(!to){const a=el.closest('[data-to]');if(a)to=a.dataset.to;}
+  const p=el.closest('[data-p]')||el.closest('.rg');if(p){id=p.dataset.p||p.dataset.id;break;}}
+ return{to,id};}
+function pickAt(x,y,touch){
+ const h=hitAt(x,y);
+ // la flecha manda en el mar, sobre la provincia elegida o sobre su destino; nunca tapa a otra provincia
+ if(h.to&&(!h.id||h.id===S.sel||h.id===h.to))return h.to;
+ if(h.id||!touch)return h.id;
+ // dedo en el mar junto a la costa (islas pequeñas): la provincia que más rodea el punto
+ const n={};let best=null;
+ for(const r of[8,16])for(let i=0;i<8;i++){const a=i*Math.PI/4,q=hitAt(x+Math.cos(a)*r,y+Math.sin(a)*r).id;
+  if(q&&S.owner[q]!=='terra'){n[q]=(n[q]||0)+(r===8?2:1);if(!best||n[q]>n[best])best=q;}}
+ return best;}
 const pend=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);
- if(P.size===0&&drag&&drag.m<8&&Date.now()-drag.t<600){const el=document.elementFromPoint(e.clientX,e.clientY);const ar=el&&el.closest('[data-to]');if(ar){tap(ar.dataset.to);}else{const p=el&&el.closest('[data-id]');tap(p?p.dataset.id:null);}}
- if(P.size===0){drag=null;pinch=null;}else if(P.size===1){const[v]=[...P.values()];drag={x:v.x,y:v.y,t:0,m:99,vx:vb.x,vy:vb.y};pinch=null;}};
+ if(e.type==='pointerup'&&P.size===0&&drag&&!drag.pan&&!drag.multi)tap(pickAt(e.clientX,e.clientY,drag.touch));
+ if(P.size===0){drag=null;pinch=null;}else if(P.size===1){const[v]=[...P.values()];drag={x:v.x,y:v.y,vx:vb.x,vy:vb.y,pan:true,multi:true,slop:0};pinch=null;}};
 svg.addEventListener('pointerup',pend);svg.addEventListener('pointercancel',pend);
 function zoomAt(cx,cy,f){const r=svg.getBoundingClientRect();const mx=vb.x+(cx-r.left)/r.width*vb.w,my=vb.y+(cy-r.top)/r.height*vb.h;const nw=Math.max(140,Math.min(MAP.W*1.05,vb.w*f));const nf=nw/vb.w;vb.x=mx-(mx-vb.x)*nf;vb.y=my-(my-vb.y)*nf;vb.w=nw;setVB();}
 svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*.0015));},{passive:false});
