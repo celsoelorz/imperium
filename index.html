@@ -229,8 +229,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .bres{width:100%;padding:0 12px}.bres .advice{margin:6px 0 0}.bres .row{margin-top:8px}
 .bpanel{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:2px 12px 12px;width:100%;max-width:1100px;align-self:center}
 .rlog>div+div{margin-top:2px}
-/* horizontal: la batalla llena la pantalla; marcadores sobre el cielo y tácticas en una fila */
-.card.battle.bland .bstage{flex:1;justify-content:center}
+/* horizontal: la batalla llena la pantalla; marcadores sobre el cielo y tácticas en una fila justo debajo (si sobra alto, debajo va el consejo) */
+.card.battle.bland .bstage{flex:none;justify-content:center}
 .card.battle.bland .bhud{position:absolute;padding:6px 56px 16px 10px;background:linear-gradient(#000000b0,#0000);pointer-events:none;gap:2px;z-index:2}
 .card.battle.bland .bttl{font-size:12px}.card.battle.bland .bttl b{font-size:14px}
 .card.battle.bland .fb{font-size:12px}.card.battle.bland .bar{height:8px}
@@ -241,8 +241,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .card.battle.bland .rlog>div:not(:nth-last-child(-n+2)){display:none}
 .card.battle.bland .bres{position:absolute;left:50%;top:auto;bottom:-74px;transform:translateX(-50%);width:min(920px,100%);min-height:74px;z-index:4;display:flex;align-items:center;gap:12px;background:#120c09;border:1px solid var(--gold);border-bottom:0;border-radius:14px 14px 0 0;padding:8px 12px;box-shadow:0 -6px 30px #000a}
 .card.battle.bland .bres .advice{flex:1;margin:0;padding:6px 10px;font-size:13px}.card.battle.bland .bres .advice h2{font-size:17px;margin:0 0 2px}
+.card.battle.bland .bres[hidden]{display:none}
+.card.battle.bland.bdone .bpanel>*{visibility:hidden} /* con el resultado a la vista, debajo no asoma el consejo */
 .card.battle.bland .bres .row{margin:0;flex:none}.card.battle.bland .bres .row .btn{min-width:150px}
-.card.battle.bland .bpanel{flex:none;height:74px;padding:6px 10px 4px;max-width:none}
+.card.battle.bland .bpanel{flex:1;min-height:74px;padding:6px 10px 4px;max-width:none}
 .card.battle.bland .tac{display:flex;gap:6px;overflow-x:auto;margin-top:0;scrollbar-width:none}
 .card.battle.bland .tac button{flex:1 0 132px;min-height:54px;padding:6px 9px}
 .card.battle.bland .tac button b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2213,16 +2215,18 @@ function layBattle(){
  const c=$('#card');if(!c||!c.classList.contains('battle')||!$('#bstage'))return;
  const land=innerWidth>innerHeight*1.15;c.classList.toggle('bland',land);
  const sg=$('#bstage'),cw=$('#bwrap'),hud=$('#bhud');
- let w=sg.clientWidth;if(land)w=Math.min(w,sg.clientHeight*16/9);w=Math.floor(w);
- cw.style.width=w+'px';cw.style.height=Math.floor(w*9/16)+'px';
+ // en horizontal, la batalla cabe en el alto que deja la fila de tácticas (74 px); lo que sobre queda debajo de las tácticas, no entre medias
+ let w=sg.clientWidth;if(land){const cs=getComputedStyle(c),avail=c.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-74;w=Math.min(w,avail*16/9);}
+ w=Math.floor(w);const h=Math.floor(w*9/16);
+ cw.style.width=w+'px';cw.style.height=h+'px';sg.style.height=land?h+'px':'';
  if(land){hud.style.left=cw.offsetLeft+'px';hud.style.top=cw.offsetTop+'px';hud.style.width=w+'px';}else{hud.style.left=hud.style.top=hud.style.width='';}
  try{BE.fit();}catch(e){}
 }
 // Un color oscuro (los piratas son casi negros) no se lee sobre la batalla: se aclara
 const lightC=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return c;const n=parseInt(m[1],16),r=n>>16,g=n>>8&255,b=n&255;return .3*r+.59*g+.11*b<90?'#d9cdb4':c;};
-function endBattleView(){$('#card').classList.remove('battle','bland');$('#modal').classList.remove('bm');}
+function endBattleView(){$('#card').classList.remove('battle','bland','bdone');$('#modal').classList.remove('bm');}
 addEventListener('resize',()=>{clearTimeout(layBattle.t);layBattle.t=setTimeout(layBattle,60);});
-addEventListener('fullscreenchange',()=>setTimeout(layBattle,60));
+addEventListener('fullscreenchange',()=>setTimeout(layBattle,60));addEventListener('webkitfullscreenchange',()=>setTimeout(layBattle,60));
 // La ilustración que abre cada batalla, según el enemigo
 function coverOf(o){const f=o.foe,t=o.etype||(o.scene&&o.scene.etype);
  if(o.mode==='naval')return f==='piratas'?'bat-piratas':'bat-flota';
@@ -2235,7 +2239,7 @@ function battleUI(o){
   // Estado de la batalla: las cuentas las hace roundCalc, aquí solo se muestran
   const st=newBattle({mode:o.mode,rPow:o.rPow,ePow:o.ePow,N:o.rounds||3,W:o.walls??1,mod:o.mod||{},type:o.etype,eng:o.eng,aBonus:o.aBonus},rnd);
   const N=st.N;
-  $('#card').classList.add('battle');$('#modal').classList.add('bm');
+  $('#card').classList.remove('bdone');$('#card').classList.add('battle');$('#modal').classList.add('bm');
   const cov=o.mode==='siege'?null:PORT[coverOf(o)];
   const canFull=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled)&&!matchMedia('(display-mode: standalone)').matches;
   $('#card').innerHTML=`<div class="bstage" id="bstage">
@@ -2292,7 +2296,7 @@ function battleUI(o){
    try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(document.webkitFullscreenElement)document.webkitExitFullscreen();}catch(e){}
    const r=st.r,e=st.e,W=st.W,rLoss=1-r/o.rPow,eLoss=1-e/o.ePow;
    const gl=win?(o.mode==='naval'?5:o.defend?5:6):-3;
-   const bres=$('#bres');bres.hidden=false;bres.innerHTML=(`<div class="advice res" style="background:${win?'#203a1c':'#3a1c1c'};border-color:${win?'#6fa860':'#a85a50'}"><h2 style="color:${win?'#b8e6a0':'#ffb0a0'}">${win?'¡Victoria!':'Derrota'}</h2>${win?'El enemigo huye del campo de batalla.':'Tus tropas retroceden con grandes pérdidas.'} Gloria ${gl>0?'+':''}${gl}.${o.real?`<br><i>${esc(o.real)}</i>`:''}</div><div class="row"><button class="btn gold" id="bOk">Continuar</button></div>`);
+   const bres=$('#bres');bres.hidden=false;$('#card').classList.add('bdone');bres.innerHTML=(`<div class="advice res" style="background:${win?'#203a1c':'#3a1c1c'};border-color:${win?'#6fa860':'#a85a50'}"><h2 style="color:${win?'#b8e6a0':'#ffb0a0'}">${win?'¡Victoria!':'Derrota'}</h2>${win?'El enemigo huye del campo de batalla.':'Tus tropas retroceden con grandes pérdidas.'} Gloria ${gl>0?'+':''}${gl}.${o.real?`<br><i>${esc(o.real)}</i>`:''}</div><div class="row"><button class="btn gold" id="bOk">Continuar</button></div>`);
    $('#bOk').onclick=()=>{BE.stop();endBattleView();closeModal();rel();glory(gl);res({win,rLoss,eLoss,walls:W});};
    layBattle();$('#bOk').scrollIntoView({block:'nearest'});
   };
