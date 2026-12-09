@@ -1,6 +1,6 @@
 // Imperium sin conexión: la primera vez guarda el juego en el teléfono y luego lo abre aunque no haya internet.
-// build.py cambia 4361e225cc en cada montaje; así el teléfono sabe que hay una versión nueva y borra la vieja.
-const VERSION = '4361e225cc';
+// build.py cambia a703e9dc50 en cada montaje; así el teléfono sabe que hay una versión nueva y borra la vieja.
+const VERSION = 'a703e9dc50';
 const JUEGO = 'imperium-' + VERSION;
 const FUENTES = 'imperium-fuentes';
 const BASE = ['./', './index.html', './manifest.webmanifest',
